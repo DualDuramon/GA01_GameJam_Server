@@ -9,7 +9,7 @@ Unity WebGL 게임 "절벽 마법사"의 서버. 계정과 플레이어 데이�
 ## 작업 규칙
 
 - 브랜치는 사용자의 명령이 없는 한 만들지 않는다. 커밋을 요청받아도 현재 브랜치에서 그대로 작업한다.
-- 단순하게 만든다. 함수 6개짜리 서버이므로 한곳에서만 쓰는 로직을 잘게 쪼개거나 추상 계층을 만들지 않는다.
+- 단순하게 만든다. 함수 7개짜리 서버이므로 한곳에서만 쓰는 로직을 잘게 쪼개거나 추상 계층을 만들지 않는다.
 - 명세에 없는 API, 테이블, 기능을 임의로 더하지 않는다.
 - 애매한 사항이 있으면 임의로 정하지 말고 사용자에게 묻는다. 계획 모드 중에는 최소 4개 이상의 질문을 한다.
 - 원격 Supabase의 테이블, 함수, 설정을 바꾸기 전에 실행할 SQL을 보여 주고 확인을 받는다.
@@ -37,6 +37,7 @@ Unity WebGL 게임 "절벽 마법사"의 서버. 계정과 플레이어 데이�
 | `POST /auth/refresh` | refresh token(본문) | 새 토큰 한 쌍을 돌려준다 |
 | `GET /player-data` | access token | 전체 데이터를 돌려준다. 없으면 처음 상태를 만든다 |
 | `PUT /player-data` | access token | 전체 데이터를 한 번에 저장한다 |
+| `GET /upgrade-spec` | access token | 업그레이드 스펙(강화 비용과 능력 배율)을 돌려준다 |
 | `GET /server-time` | 필요 없음 | 현재 UTC 시각을 돌려준다 |
 
 구매, 해금, 보스 승패마다 API를 만들지 않는다. 게임이 계산하고 `PUT /player-data`로 전체를 저장한다. 서버는 값의 범위만 검사하며, 조작을 막지 못하는 것은 감수하기로 했다.
@@ -56,6 +57,8 @@ Unity WebGL 게임 "절벽 마법사"의 서버. 계정과 플레이어 데이�
 - 두 RPC는 `user_id`를 인자로 받으므로 `public`, `anon`, `authenticated`의 실행 권한을 회수하고 `service_role`에만 준다.
 - 재화는 `NaN`과 `Infinity`를 거부한다. Pydantic의 `float`은 기본으로 둘 다 받으므로 `allow_inf_nan=False`를 쓴다.
 - 강화 종류는 `MagicStage`, `Damage`, `SpellBook`, `Archer`, `Warrior` 다섯 개다. 하나라도 없거나 모르는 이름이 있으면 거부한다.
+- 업그레이드 스펙이 비었거나 일부가 빠졌으면 기본값으로 채우지 않고 500 `INTERNAL_ERROR`를 돌려준다. 서버에 캐시하지 않고, 비용과 효과는 게임이 계산한다.
+- 마법 단계의 최대 7을 바꾸려면 네 곳을 함께 고친다: `src/main.py`의 `Upgrades.MagicStage`와 `get_upgrade_spec`의 단계 검사, DB의 `player_upgrades_level_check`와 `magic_stage_specs.stage` 제약.
 - 시각은 UTC ISO 8601로 주고받는다. 저장 시각은 서버가 찍는다.
 
 **오류와 CORS**
@@ -108,5 +111,6 @@ Supabase 프로젝트는 이 게임 전용이며, `Confirm email`을 끈다. 켜
 임의로 만들지 않는다.
 
 - 늦게 도착한 이전 저장 막기(`revision`), 여러 기기 동시 접속 막기
-- 오프라인 수입, 기획 데이터 조회, 음량 저장
+- 오프라인 수입, 음량 저장
+- 업그레이드 스펙을 뺀 기획 데이터(보스, 몬스터, 필드) 조회, 기획 데이터 수정용 API
 - 로그아웃, 자동 로그인, 비밀번호 찾기와 변경, 계정 삭제, 이메일 인증

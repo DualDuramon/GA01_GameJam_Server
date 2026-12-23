@@ -1,7 +1,7 @@
 import logging
 import re
 from datetime import datetime, timezone
-from typing import Annotated
+from typing import Annotated, Literal
 
 import httpx
 import jwt
@@ -279,6 +279,62 @@ def save_player_data(body: PlayerData, user_id: str = Depends(get_user_id)) -> S
         "p_upgrades": data["upgrades"],
     }).execute()
     return SaveResponse(saved_at=result.data)
+
+
+# ---------- 업그레이드 스펙 ----------
+
+Number = Annotated[float, Field(allow_inf_nan=False)]
+
+
+class MagicStageSpec(BaseModel):
+    stage: int
+    name: str
+    base_damage: Number
+    radius: Number
+    cooldown: Number
+    fall_duration: Number
+    cost: Number  # 앞 단계에서 이 단계로 올리는 비용
+
+
+class RepeatUpgradeSpec(BaseModel):
+    first_cost: Number
+    cost_growth: Number
+    effect_growth: Number
+
+
+class CompanionSpec(BaseModel):
+    type: Literal["Archer", "Warrior"]
+    unlock_jam: Number
+    first_attack_delay: Number
+    first_cost: Number
+    cost_growth: Number
+    base_damage: Number
+    damage_growth: Number
+    base_range: Number
+    range_step: Number
+    max_range: Number
+    base_period: Number
+    period_growth: Number
+    min_period: Number
+    attack_duration: Number
+
+
+class UpgradeSpecResponse(BaseModel):
+    magic_stages: list[MagicStageSpec]
+    damage: RepeatUpgradeSpec
+    spell_book: RepeatUpgradeSpec
+    companions: list[CompanionSpec]
+
+
+# 일부가 빠졌으면 기본값으로 채우지 않고 500을 낸다. 항목이 빠진 것은 응답 모델이, 행이 빠진 것은 아래 검사가 잡는다.
+@app.get("/upgrade-spec", dependencies=[Depends(get_user_id)])
+def get_upgrade_spec() -> UpgradeSpecResponse:
+    spec = UpgradeSpecResponse(**db.rpc("load_upgrade_spec").execute().data)
+    stages = [item.stage for item in spec.magic_stages]
+    companions = [item.type for item in spec.companions]
+    if stages != [1, 2, 3, 4, 5, 6, 7] or companions != ["Archer", "Warrior"]:
+        raise ValueError("업그레이드 스펙의 행이 빠졌거나 순서가 다르다")
+    return spec
 
 
 @app.get("/server-time")

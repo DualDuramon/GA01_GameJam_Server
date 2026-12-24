@@ -57,7 +57,7 @@ grant select on public.upgrade_specs, public.magic_stage_specs, public.companion
 
 insert into public.upgrade_specs (type, first_cost, cost_growth, effect_growth) values
     ('Damage', 10, 1.18, 1.22),
-    ('SpellBook', 120, 1.9, 1.25),
+    ('SpellBook', 50, 1.5, 1.5),
     ('Archer', 150, 1.25, null),
     ('Warrior', 400, 1.25, null);
 
